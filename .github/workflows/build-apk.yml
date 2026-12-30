@@ -21,21 +21,20 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Init Capacitor Android
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          cat << 'CFG' > capacitor.config.json
-          {
-            "appId": "com.guz666ground.gakadamasalah",
-            "appName": "Gak Ada Masalah",
-            "webDir": "www"
-          }
-          CFG
+          node -e 'const fs = require("fs"); fs.writeFileSync("capacitor.config.json", JSON.stringify({ appId: "com.guz666ground.gakadamasalah", appName: "Gak Ada Masalah", webDir: "www" }, null, 2));'
           npx cap add android
           npx cap sync android
+
+      - name: Ensure SDK Path
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
 
       - name: Build Debug APK
         working-directory: android
