@@ -9,7 +9,7 @@
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     body {
       margin:0; min-height:100dvh; display:flex; flex-direction:column;
-      align-items:center; justify-content:center; gap:18px; padding:20px;
+      align-items:center; justify-content:center; gap:16px; padding:20px;
       background:var(--bg); color:var(--fg); font-family:system-ui,-apple-system,sans-serif;
       transition:background .25s ease;
     }
@@ -17,33 +17,46 @@
       width:min(420px,100%); background:rgba(15,23,42,.65);
       border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:14px 16px;
     }
-    .row { display:flex; justify-content:space-between; font-size:14px; opacity:.9; }
+    .row { display:flex; justify-content:space-between; font-size:14px; opacity:.92; gap:8px; }
     .bar { height:10px; background:rgba(255,255,255,.12); border-radius:999px; overflow:hidden; margin-top:8px; }
     .fill { height:100%; width:0%; background:var(--accent); transition:width .2s ease; }
     #btn {
-      width:210px; height:210px; border-radius:999px; border:0; cursor:pointer;
+      width:200px; height:200px; border-radius:999px; border:0; cursor:pointer;
       background:var(--accent); color:#06121e; font-size:20px; font-weight:800;
       box-shadow:0 14px 35px rgba(0,0,0,.35); transition:transform .08s ease;
     }
     #btn:active { transform:scale(.92); }
+    #emote {
+      min-height:44px; font-size:38px; line-height:1; text-align:center;
+      user-select:none;
+    }
     #msg {
       min-height:48px; max-width:420px; text-align:center; font-size:15px; line-height:1.4;
       padding:10px 14px; border-radius:12px; background:rgba(0,0,0,.28);
     }
-    .small { font-size:12px; opacity:.7; }
+    .next-box {
+      display:none; width:min(420px,100%); text-align:center; padding:14px 16px;
+      border-radius:14px; border:2px solid var(--accent); background:rgba(15,23,42,.85);
+      font-weight:800; font-size:16px; letter-spacing:.3px; cursor:pointer; color:var(--fg);
+    }
+    .next-box.show { display:block; }
+    .small { font-size:12px; opacity:.7; text-align:center; }
   </style>
 </head>
 <body>
   <div class="hud">
     <div class="row">
+      <span>Level: <strong id="level">1</strong></span>
       <span>Pencetan: <strong id="count">0</strong></span>
       <span>Keabsurdan: <strong id="absurd">0%</strong></span>
     </div>
     <div class="bar"><div class="fill" id="fill"></div></div>
   </div>
+  <div id="emote" aria-live="polite"></div>
   <button id="btn">PENCET AJA</button>
+  <button id="nextBox" class="next-box">Level selanjutnya</button>
   <div id="msg">Gak ada tujuan. Gak ada musuh. Cuma tombol.</div>
-  <div class="small">Tip: kalau penuh, ya lanjut aja.</div>
+  <div class="small" id="hint">Level 1: 100x pencet buat naik level.</div>
   <script>
     const lines = [
       "Oke, kepencet.",
@@ -58,12 +71,17 @@
       ["#0f172a","#38bdf8"],["#1f1b24","#f472b6"],["#132a13","#4ade80"],
       ["#2b1912","#fb923c"],["#18181b","#a78bfa"]
     ];
-    let count = 0, absurd = 0, audioCtx;
+    let count = 0, level = 1, lvCount = 0, absurd = 0, audioCtx;
+    const levelEl = document.getElementById("level");
     const countEl = document.getElementById("count");
     const absurdEl = document.getElementById("absurd");
     const fillEl = document.getElementById("fill");
+    const emoteEl = document.getElementById("emote");
     const msgEl = document.getElementById("msg");
+    const nextBox = document.getElementById("nextBox");
+    const hintEl = document.getElementById("hint");
     const btn = document.getElementById("btn");
+
     function beep(freq) {
       try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -75,18 +93,62 @@
         o.start(); o.stop(audioCtx.currentTime + 0.07);
       } catch (_) {}
     }
+
+    function syncHud() {
+      levelEl.textContent = level;
+      countEl.textContent = count;
+      absurdEl.textContent = absurd + "%";
+      fillEl.style.width = absurd + "%";
+    }
+
     btn.addEventListener("click", () => {
       count++;
+      lvCount++;
       absurd = (absurd + Math.floor(Math.random() * 17) + 3) % 101;
       const [bg, accent] = palettes[Math.floor(Math.random() * palettes.length)];
       document.documentElement.style.setProperty("--bg", bg);
       document.documentElement.style.setProperty("--accent", accent);
-      countEl.textContent = count;
-      absurdEl.textContent = absurd + "%";
-      fillEl.style.width = absurd + "%";
-      msgEl.textContent = lines[Math.floor(Math.random() * lines.length)];
-      btn.textContent = count % 10 === 0 ? "MASIH DI SINI?" : "PENCET LAGI";
+
+      if (level === 1) {
+        msgEl.textContent = lines[Math.floor(Math.random() * lines.length)];
+        btn.textContent = count % 10 === 0 ? "MASIH DI SINI?" : "PENCET LAGI";
+        if (count >= 100) {
+          level = 2;
+          lvCount = 0;
+          emoteEl.textContent = "";
+          nextBox.classList.remove("show");
+          hintEl.textContent = "Level 2: 35x julur lidah, 50x box level selanjutnya.";
+          msgEl.textContent = "Selamat, naik ke Level 2. Belum ada hadiah.";
+        }
+      } else if (level === 2) {
+        if (lvCount === 35) {
+          emoteEl.textContent = "😛";
+          msgEl.textContent = "35x di Level 2. Lidahnya keluar.";
+        } else if (lvCount >= 50) {
+          nextBox.classList.add("show");
+          msgEl.textContent = "50x di Level 2! Box terbuka.";
+        } else {
+          msgEl.textContent = `Level 2 (${lvCount}/50) — lanjut aja.`;
+        }
+        btn.textContent = "PENCET LAGI";
+      } else {
+        msgEl.textContent = `Level ${level} — makin gak ada ujungnya.`;
+        btn.textContent = "PENCET LAGI";
+      }
+
+      syncHud();
       beep(260 + Math.random() * 520);
+    });
+
+    nextBox.addEventListener("click", () => {
+      level++;
+      lvCount = 0;
+      emoteEl.textContent = "";
+      nextBox.classList.remove("show");
+      hintEl.textContent = `Level ${level}: bebas gabut.`;
+      msgEl.textContent = `Masuk Level ${level}.`;
+      syncHud();
+      beep(620);
     });
   </script>
 </body>
